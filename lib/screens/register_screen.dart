@@ -1,7 +1,10 @@
 
 import 'package:flutter/material.dart';
+
+import '../core/theme/app_theme.dart';
 import '../core/widgets/custom_text_field.dart';
 import '../core/widgets/primary_button.dart';
+import '../core/repositories/auth_repository.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -16,27 +19,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _confirmPassword = TextEditingController();
+  final _confirm = TextEditingController();
+
+  bool _loading = false;
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _password.dispose();
-    _confirmPassword.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
-  void _register() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _register() async {
+    if (_loading || !_formKey.currentState!.validate()) {
+      return;
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Демонстраційна реєстрація успішна!'),
-      ),
-    );
+    setState(() => _loading = true);
 
-    Navigator.pop(context);
+    try {
+      await AuthRepository.instance.signUp(
+        name: _name.text,
+        email: _email.text,
+        password: _password.text,
+      );
+
+      if (!mounted) return;
+
+      // Повернення до кореневого маршруту AuthGate.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(authErrorMessage(error)),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
   }
 
   @override
@@ -54,7 +80,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const Icon(
                   Icons.eco,
                   size: 64,
-                  color: Color(0xFF367D52),
+                  color: AppTheme.primary,
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -71,7 +97,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _name,
                   icon: Icons.person_outline,
                   validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
+                    if ((value ?? '').trim().isEmpty) {
                       return "Введіть ім'я";
                     }
                     return null;
@@ -84,10 +110,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   icon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
-                    if (value == null ||
-                        !value.contains('@') ||
-                        !value.contains('.')) {
-                      return 'Некоректний email';
+                    final email = (value ?? '').trim();
+
+                    if (!RegExp(
+                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                    ).hasMatch(email)) {
+                      return 'Введіть коректний email';
                     }
                     return null;
                   },
@@ -100,15 +128,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   isPassword: true,
                   validator: (value) {
                     if (value == null || value.length < 6) {
-                      return 'Мінімум 6 символів';
+                      return 'Пароль має містити від 6 символів';
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
-                  label: 'Підтвердження пароля',
-                  controller: _confirmPassword,
+                  label: 'Підтвердіть пароль',
+                  controller: _confirm,
                   icon: Icons.lock_reset,
                   isPassword: true,
                   validator: (value) {
@@ -120,9 +148,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 28),
                 PrimaryButton(
-                  text: 'Зареєструватися',
-                  onPressed: _register,
+                  text: _loading
+                      ? 'Реєстрація...'
+                      : 'Зареєструватися',
+                  onPressed: _loading ? null : _register,
                 ),
+                if (_loading) ...[
+                  const SizedBox(height: 16),
+                  const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                ],
               ],
             ),
           ),

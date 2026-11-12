@@ -1,9 +1,10 @@
 
 import 'package:flutter/material.dart';
+
 import '../core/theme/app_theme.dart';
 import '../core/widgets/custom_text_field.dart';
 import '../core/widgets/primary_button.dart';
-import 'home_screen.dart';
+import '../core/repositories/auth_repository.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 
@@ -19,6 +20,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
+  bool _loading = false;
+
   @override
   void dispose() {
     _email.dispose();
@@ -26,15 +29,33 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _login() async {
+    if (_loading || !_formKey.currentState!.validate()) {
+      return;
+    }
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const HomeScreen(),
-      ),
-    );
+    setState(() => _loading = true);
+
+    try {
+      await AuthRepository.instance.signIn(
+        email: _email.text,
+        password: _password.text,
+      );
+
+      // AuthGate автоматично відкриє HomeScreen.
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(authErrorMessage(error)),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
   }
 
   @override
@@ -77,7 +98,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     'Увійдіть, щоб піклуватися про свої рослини',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
                   ),
                   const SizedBox(height: 36),
                   CustomTextField(
@@ -86,9 +106,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     icon: Icons.email_outlined,
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) {
-                      if (value == null ||
-                          !value.contains('@') ||
-                          !value.contains('.')) {
+                      final email = (value ?? '').trim();
+
+                      if (!RegExp(
+                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                      ).hasMatch(email)) {
                         return 'Введіть коректний email';
                       }
                       return null;
@@ -110,7 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {
+                      onPressed: _loading
+                          ? null
+                          : () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -124,16 +148,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   PrimaryButton(
-                    text: 'Увійти',
-                    onPressed: _login,
+                    text: _loading ? 'Вхід...' : 'Увійти',
+                    onPressed: _loading ? null : _login,
                   ),
+                  if (_loading) ...[
+                    const SizedBox(height: 16),
+                    const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Text('Немає облікового запису?'),
                       TextButton(
-                        onPressed: () {
+                        onPressed: _loading
+                            ? null
+                            : () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(

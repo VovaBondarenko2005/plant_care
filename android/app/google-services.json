@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "87232609586",
+    "project_id": "plantcare-5c16b",
+    "storage_bucket": "plantcare-5c16b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:87232609586:android:3e08f2c90b1127b96eab2b",
+        "android_client_info": {
+          "package_name": "com.example.plant_care"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrw6TxVSvGWMpliJHG9jKIH2bPnavT7K4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

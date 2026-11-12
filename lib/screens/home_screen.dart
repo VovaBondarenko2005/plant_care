@@ -1,8 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
+
 import '../core/theme/app_theme.dart';
 import '../core/widgets/plant_card.dart';
 import '../core/widgets/primary_button.dart';
+import '../core/repositories/auth_repository.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,28 +19,23 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
   final List<Map<String, String>> _plants = [
-    {
-      'name': 'Монстера',
-      'species': 'Monstera deliciosa',
-    },
-    {
-      'name': 'Фікус',
-      'species': 'Ficus elastica',
-    },
-    {
-      'name': 'Кактус',
-      'species': 'Cactaceae',
-    },
-    {
-      'name': 'Сансевієрія',
-      'species': 'Dracaena trifasciata',
-    },
+    {'name': 'Монстера', 'species': 'Monstera deliciosa'},
+    {'name': 'Фікус', 'species': 'Ficus elastica'},
+    {'name': 'Кактус', 'species': 'Cactaceae'},
+    {'name': 'Сансевієрія', 'species': 'Dracaena trifasciata'},
   ];
 
   void _changeTab(int index) {
     setState(() {
       _selectedIndex = index;
     });
+
+    final tabs = ['home', 'plants', 'journal', 'profile'];
+
+    FirebaseAnalytics.instance.logEvent(
+      name: 'plantcare_tab_view',
+      parameters: {'tab': tabs[index]},
+    );
   }
 
   @override
@@ -89,7 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
             label: 'Профіль',
           ),
         ],
@@ -98,12 +95,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildDashboard() {
+    final user = AuthRepository.instance.currentUser;
+    final name = (user?.displayName ?? '').trim();
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text(
-          'Привіт, Володимире!',
-          style: TextStyle(
+        Text(
+          'Привіт, ${name.isEmpty ? "користувачу" : name}!',
+          style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.bold,
             color: AppTheme.text,
@@ -140,11 +140,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SizedBox(height: 8),
               Text(
-                'Перевір, які рослини потребують поливу.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                ),
+                'Перевір, які рослини потребують догляду.',
+                style: TextStyle(color: Colors.white),
               ),
             ],
           ),
@@ -162,6 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
               (plant) => PlantCard(
             name: plant['name']!,
             species: plant['species']!,
+            onTap: () => _showPlantDetails(plant),
           ),
         ),
         const SizedBox(height: 12),
@@ -212,8 +210,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'Додавання рослини буде реалізовано '
-                      'на наступному етапі.',
+                  'Функція додавання рослин буде '
+                      'реалізована в наступних роботах.',
                 ),
               ),
             );
@@ -240,8 +238,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(plant['species']!),
             const SizedBox(height: 12),
             const Text(
-              'Інформація про догляд буде '
-                  'доступна в наступних версіях.',
+              'Детальні правила догляду будуть '
+                  'додані на наступних етапах.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -267,34 +265,20 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Історія виконаних процедур',
-          style: TextStyle(color: Colors.grey),
-        ),
         const SizedBox(height: 24),
-        _journalItem(
-          'Полив монстери',
-          'Сьогодні',
-          Icons.water_drop,
-        ),
-        _journalItem(
-          'Підживлення фікуса',
-          'Вчора',
-          Icons.eco,
-        ),
-        _journalItem(
-          'Пересадка кактуса',
-          '10 жовтня',
-          Icons.local_florist,
-        ),
+        _journalItem('Полив монстери', 'Приклад запису',
+            Icons.water_drop),
+        _journalItem('Підживлення фікуса', 'Приклад запису',
+            Icons.eco),
+        _journalItem('Пересадка кактуса', 'Приклад запису',
+            Icons.local_florist),
       ],
     );
   }
 
   Widget _journalItem(
       String title,
-      String date,
+      String subtitle,
       IconData icon,
       ) {
     return Card(
@@ -307,7 +291,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Icon(icon, color: AppTheme.primary),
         ),
         title: Text(title),
-        subtitle: Text(date),
+        subtitle: Text(subtitle),
       ),
     );
   }

@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 
 class PlantCard extends StatelessWidget {
@@ -22,9 +22,7 @@ class PlantCard extends StatelessWidget {
       color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.all(12),
@@ -35,18 +33,11 @@ class PlantCard extends StatelessWidget {
             color: AppTheme.lightGreen,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(
-            icon,
-            color: AppTheme.primary,
-            size: 30,
-          ),
+          child: Icon(icon, color: AppTheme.primary, size: 30),
         ),
         title: Text(
           name,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         subtitle: Text(species),
         trailing: const Icon(Icons.chevron_right),

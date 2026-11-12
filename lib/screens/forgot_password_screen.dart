@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
@@ -10,12 +9,10 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState
-    extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
 
@@ -43,18 +40,15 @@ class _ForgotPasswordScreenState
         const SnackBar(
           content: Text(
             'Якщо для цієї адреси доступне відновлення, '
-                'інструкції буде надіслано на пошту.',
+            'інструкції буде надіслано на пошту.',
           ),
         ),
       );
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authErrorMessage(error)),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -84,15 +78,12 @@ class _ForgotPasswordScreenState
                 const Text(
                   'Забули пароль?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 const Text(
                   'Введіть електронну пошту, пов’язану '
-                      'з вашим обліковим записом.',
+                  'з вашим обліковим записом.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -102,9 +93,8 @@ class _ForgotPasswordScreenState
                   icon: Icons.email_outlined,
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
-                    if (!RegExp(
-                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                    ).hasMatch((value ?? '').trim())) {
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                        .hasMatch((value ?? '').trim())) {
                       return 'Введіть коректний email';
                     }
                     return null;
@@ -112,16 +102,12 @@ class _ForgotPasswordScreenState
                 ),
                 const SizedBox(height: 24),
                 PrimaryButton(
-                  text: _loading
-                      ? 'Надсилання...'
-                      : 'Надіслати інструкції',
+                  text: _loading ? 'Надсилання...' : 'Надіслати інструкції',
                   onPressed: _loading ? null : _resetPassword,
                 ),
                 if (_loading) ...[
                   const SizedBox(height: 16),
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  const Center(child: CircularProgressIndicator()),
                 ],
               ],
             ),

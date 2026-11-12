@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class PrimaryButton extends StatelessWidget {
@@ -23,16 +22,10 @@ class PrimaryButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
-              Icon(icon),
-              const SizedBox(width: 8),
-            ],
+            if (icon != null) ...[Icon(icon), const SizedBox(width: 8)],
             Text(
               text,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ],
         ),

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class CustomTextField extends StatefulWidget {
@@ -38,17 +37,17 @@ class _CustomTextFieldState extends State<CustomTextField> {
         prefixIcon: Icon(widget.icon),
         suffixIcon: widget.isPassword
             ? IconButton(
-          onPressed: () {
-            setState(() {
-              _hidden = !_hidden;
-            });
-          },
-          icon: Icon(
-            _hidden
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
-          ),
-        )
+                onPressed: () {
+                  setState(() {
+                    _hidden = !_hidden;
+                  });
+                },
+                icon: Icon(
+                  _hidden
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
+              )
             : null,
       ),
     );

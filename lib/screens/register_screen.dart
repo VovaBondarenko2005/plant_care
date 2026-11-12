@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/widgets/custom_text_field.dart';
 import '../core/widgets/primary_button.dart';
-import '../core/repositories/auth_repository.dart';
+import '../core/state/auth_ui_model.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -21,8 +21,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
 
-  bool _loading = false;
-
   @override
   void dispose() {
     _name.dispose();
@@ -33,40 +31,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (_loading || !_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() => _loading = true);
-
-    try {
-      await AuthRepository.instance.signUp(
-        name: _name.text,
-        email: _email.text,
-        password: _password.text,
-      );
-
-      if (!mounted) return;
-
-      // Повернення до кореневого маршруту AuthGate.
+    if (!_formKey.currentState!.validate()) return;
+    final auth = context.read<AuthUiModel>();
+    final success = await auth.signUp(_name.text, _email.text, _password.text);
+    if (!mounted) return;
+    if (success) {
       Navigator.of(context).popUntil((route) => route.isFirst);
-    } catch (error) {
-      if (!mounted) return;
-
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authErrorMessage(error)),
-        ),
+        SnackBar(content: Text(auth.errorMessage ?? 'Помилка реєстрації')),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loading = context.watch<AuthUiModel>().isLoading;
     return Scaffold(
       appBar: AppBar(title: const Text('Реєстрація')),
       body: SafeArea(
@@ -77,19 +57,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(
-                  Icons.eco,
-                  size: 64,
-                  color: AppTheme.primary,
-                ),
+                const Icon(Icons.eco, size: 64, color: AppTheme.primary),
                 const SizedBox(height: 16),
                 const Text(
                   'Створити обліковий запис',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 28),
                 CustomTextField(
@@ -112,9 +85,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (value) {
                     final email = (value ?? '').trim();
 
-                    if (!RegExp(
-                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                    ).hasMatch(email)) {
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                        .hasMatch(email)) {
                       return 'Введіть коректний email';
                     }
                     return null;
@@ -148,16 +120,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 28),
                 PrimaryButton(
-                  text: _loading
-                      ? 'Реєстрація...'
-                      : 'Зареєструватися',
-                  onPressed: _loading ? null : _register,
+                  text: loading ? 'Реєстрація...' : 'Зареєструватися',
+                  onPressed: loading ? null : _register,
                 ),
-                if (_loading) ...[
+                if (loading) ...[
                   const SizedBox(height: 16),
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  const Center(child: CircularProgressIndicator()),
                 ],
               ],
             ),

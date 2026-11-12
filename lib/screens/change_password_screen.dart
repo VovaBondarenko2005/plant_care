@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../core/widgets/custom_text_field.dart';
@@ -9,12 +8,10 @@ class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
   @override
-  State<ChangePasswordScreen> createState() =>
-      _ChangePasswordScreenState();
+  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
 
-class _ChangePasswordScreenState
-    extends State<ChangePasswordScreen> {
+class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _current = TextEditingController();
@@ -48,17 +45,14 @@ class _ChangePasswordScreenState
 
       Navigator.pop(context);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Пароль успішно змінено'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Пароль успішно змінено')));
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(authErrorMessage(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(authErrorMessage(error))));
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -80,15 +74,12 @@ class _ChangePasswordScreenState
               children: [
                 const Text(
                   'Оновлення пароля',
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 const Text(
                   'Введіть поточний пароль та '
-                      'встановіть новий.',
+                  'встановіть новий.',
                 ),
                 const SizedBox(height: 28),
                 CustomTextField(
@@ -134,16 +125,12 @@ class _ChangePasswordScreenState
                 ),
                 const SizedBox(height: 28),
                 PrimaryButton(
-                  text: _loading
-                      ? 'Збереження...'
-                      : 'Змінити пароль',
+                  text: _loading ? 'Збереження...' : 'Змінити пароль',
                   onPressed: _loading ? null : _savePassword,
                 ),
                 if (_loading) ...[
                   const SizedBox(height: 16),
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  const Center(child: CircularProgressIndicator()),
                 ],
               ],
             ),

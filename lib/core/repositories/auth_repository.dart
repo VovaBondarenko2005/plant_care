@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/foundation.dart';
@@ -39,10 +38,7 @@ class AuthRepository {
     await _track('plantcare_signup');
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -51,22 +47,16 @@ class AuthRepository {
     await _track('plantcare_login');
   }
 
-
   Future<void> resetPassword(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(
-        email: email.trim(),
-      );
+      await _auth.sendPasswordResetEmail(email: email.trim());
 
       debugPrint('PASSWORD RESET: запит виконано');
     } on FirebaseAuthException catch (error) {
-      debugPrint(
-        'PASSWORD RESET ERROR: ${error.code}',
-      );
+      debugPrint('PASSWORD RESET ERROR: ${error.code}');
       rethrow;
     }
   }
-
 
   Future<void> updateProfile({
     required String name,

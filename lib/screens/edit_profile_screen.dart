@@ -1,17 +1,16 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/widgets/custom_text_field.dart';
 import '../core/widgets/primary_button.dart';
-import '../core/repositories/auth_repository.dart';
+import '../core/state/profile_model.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
   @override
-  State<EditProfileScreen> createState() =>
-      _EditProfileScreenState();
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
@@ -20,13 +19,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _name = TextEditingController();
   final _photoUrl = TextEditingController();
 
-  bool _loading = false;
-
   @override
   void initState() {
     super.initState();
 
-    final user = AuthRepository.instance.currentUser;
+    final user = context.read<ProfileModel>().user;
 
     _name.text = user?.displayName ?? '';
     _photoUrl.text = user?.photoURL ?? '';
@@ -40,37 +37,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _saveProfile() async {
-    if (_loading || !_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() => _loading = true);
-
-    try {
-      await AuthRepository.instance.updateProfile(
-        name: _name.text,
-        photoUrl: _photoUrl.text,
-      );
-
-      if (!mounted) return;
-
+    if (!_formKey.currentState!.validate()) return;
+    final profile = context.read<ProfileModel>();
+    final success = await profile.save(
+      name: _name.text,
+      photoUrl: _photoUrl.text,
+    );
+    if (!mounted) return;
+    if (success) {
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
-
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Профіль успішно оновлено')),
+      );
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Профіль успішно оновлено'),
+        SnackBar(
+          content: Text(profile.errorMessage ?? 'Не вдалося зберегти профіль'),
         ),
       );
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(authErrorMessage(error))),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
     }
   }
 
@@ -78,17 +63,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final url = value.trim();
     final uri = Uri.tryParse(url);
 
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        !uri.hasAuthority) {
+    if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) {
       return const CircleAvatar(
         radius: 48,
         backgroundColor: AppTheme.lightGreen,
-        child: Icon(
-          Icons.person,
-          size: 52,
-          color: AppTheme.primary,
-        ),
+        child: Icon(Icons.person, size: 52, color: AppTheme.primary),
       );
     }
 
@@ -110,10 +89,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loading = context.watch<ProfileModel>().isLoading;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Редагування профілю'),
-      ),
+      appBar: AppBar(title: const Text('Редагування профілю')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -125,16 +103,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _photoUrl,
                   builder: (context, value, child) {
-                    return Center(
-                      child: _photoPreview(value.text),
-                    );
+                    return Center(child: _photoPreview(value.text));
                   },
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Фотографія профілю',
-                  textAlign: TextAlign.center,
-                ),
+                const Text('Фотографія профілю', textAlign: TextAlign.center),
                 const SizedBox(height: 28),
                 CustomTextField(
                   label: "Ім'я користувача",
@@ -174,25 +147,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Вставте пряме HTTPS-посилання на '
-                      'доступне зображення. Поле можна залишити '
-                      'порожнім для стандартного аватара.',
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                  ),
+                  'доступне зображення. Поле можна залишити '
+                  'порожнім для стандартного аватара.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
                 ),
                 const SizedBox(height: 28),
                 PrimaryButton(
-                  text: _loading
-                      ? 'Збереження...'
-                      : 'Зберегти профіль',
-                  onPressed: _loading ? null : _saveProfile,
+                  text: loading ? 'Збереження...' : 'Зберегти профіль',
+                  onPressed: loading ? null : _saveProfile,
                 ),
-                if (_loading) ...[
+                if (loading) ...[
                   const SizedBox(height: 16),
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  const Center(child: CircularProgressIndicator()),
                 ],
               ],
             ),

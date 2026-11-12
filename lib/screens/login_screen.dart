@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/widgets/custom_text_field.dart';
 import '../core/widgets/primary_button.dart';
-import '../core/repositories/auth_repository.dart';
+import '../core/state/auth_ui_model.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 
@@ -20,8 +20,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  bool _loading = false;
-
   @override
   void dispose() {
     _email.dispose();
@@ -30,36 +28,20 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (_loading || !_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() => _loading = true);
-
-    try {
-      await AuthRepository.instance.signIn(
-        email: _email.text,
-        password: _password.text,
-      );
-
-      // AuthGate автоматично відкриє HomeScreen.
-    } catch (error) {
-      if (!mounted) return;
-
+    if (!_formKey.currentState!.validate()) return;
+    final auth = context.read<AuthUiModel>();
+    final success = await auth.signIn(_email.text, _password.text);
+    if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authErrorMessage(error)),
-        ),
+        SnackBar(content: Text(auth.errorMessage ?? 'Помилка входу')),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
     }
+    // AuthGate сам відкриє HomeScreen після входу.
   }
 
   @override
   Widget build(BuildContext context) {
+    final loading = context.watch<AuthUiModel>().isLoading;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -70,11 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.eco,
-                    size: 76,
-                    color: AppTheme.primary,
-                  ),
+                  const Icon(Icons.eco, size: 76, color: AppTheme.primary),
                   const SizedBox(height: 12),
                   const Text(
                     'PlantCare',
@@ -89,10 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     'З поверненням!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -108,9 +83,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     validator: (value) {
                       final email = (value ?? '').trim();
 
-                      if (!RegExp(
-                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                      ).hasMatch(email)) {
+                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                          .hasMatch(email)) {
                         return 'Введіть коректний email';
                       }
                       return null;
@@ -132,30 +106,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: _loading
+                      onPressed: loading
                           ? null
                           : () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                            const ForgotPasswordScreen(),
-                          ),
-                        );
-                      },
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              );
+                            },
                       child: const Text('Забули пароль?'),
                     ),
                   ),
                   const SizedBox(height: 16),
                   PrimaryButton(
-                    text: _loading ? 'Вхід...' : 'Увійти',
-                    onPressed: _loading ? null : _login,
+                    text: loading ? 'Вхід...' : 'Увійти',
+                    onPressed: loading ? null : _login,
                   ),
-                  if (_loading) ...[
+                  if (loading) ...[
                     const SizedBox(height: 16),
-                    const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    const Center(child: CircularProgressIndicator()),
                   ],
                   const SizedBox(height: 24),
                   Row(
@@ -163,17 +134,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       const Text('Немає облікового запису?'),
                       TextButton(
-                        onPressed: _loading
+                        onPressed: loading
                             ? null
                             : () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                              const RegisterScreen(),
-                            ),
-                          );
-                        },
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const RegisterScreen(),
+                                  ),
+                                );
+                              },
                         child: const Text('Реєстрація'),
                       ),
                     ],

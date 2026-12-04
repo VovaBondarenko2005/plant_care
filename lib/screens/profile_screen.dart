@@ -45,7 +45,6 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
-
   Widget _avatar(User user) {
     final photo = user.photoURL ?? '';
 
@@ -53,22 +52,12 @@ class ProfileScreen extends StatelessWidget {
       return const CircleAvatar(
         radius: 48,
         backgroundColor: AppTheme.lightGreen,
-        child: Icon(
-          Icons.person,
-          color: AppTheme.primary,
-          size: 52,
-        ),
+        child: Icon(Icons.person, color: AppTheme.primary, size: 52),
       );
     }
 
-    return ClipOval(
-      child: PlantImage(
-        url: photo,
-        size: 96,
-      ),
-    );
+    return ClipOval(child: PlantImage(url: photo, size: 96));
   }
-
 
   @override
   Widget build(BuildContext context) {

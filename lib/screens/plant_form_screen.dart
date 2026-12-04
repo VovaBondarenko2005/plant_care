@@ -107,10 +107,11 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       );
       if (image != null && mounted) setState(() => _pickedImage = image);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Помилка вибору фото: $error')));
+      }
     }
   }
 
@@ -159,10 +160,11 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       }
       if (mounted) Navigator.pop(context);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Не вдалося зберегти рослину: $error')),
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

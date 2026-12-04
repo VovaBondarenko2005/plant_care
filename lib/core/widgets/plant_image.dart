@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -8,11 +7,7 @@ class PlantImage extends StatefulWidget {
   final String url;
   final double size;
 
-  const PlantImage({
-    super.key,
-    required this.url,
-    this.size = 64,
-  });
+  const PlantImage({super.key, required this.url, this.size = 64});
 
   @override
   State<PlantImage> createState() => _PlantImageState();
@@ -37,8 +32,7 @@ class _PlantImageState extends State<PlantImage> {
   }
 
   void _loadUrl() {
-    _displayUrl = MediaRepository.instance
-        .getDisplayUrl(widget.url);
+    _displayUrl = MediaRepository.instance.getDisplayUrl(widget.url);
   }
 
   Widget _placeholder() {
@@ -54,10 +48,8 @@ class _PlantImageState extends State<PlantImage> {
         child: Image.asset(
           'assets/images/plant.png',
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const Icon(
-            Icons.local_florist,
-            color: AppTheme.primary,
-          ),
+          errorBuilder: (_, _, _) =>
+              const Icon(Icons.local_florist, color: AppTheme.primary),
         ),
       ),
     );
@@ -72,14 +64,11 @@ class _PlantImageState extends State<PlantImage> {
     return FutureBuilder<String>(
       future: _displayUrl,
       builder: (context, snapshot) {
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return SizedBox(
             width: widget.size,
             height: widget.size,
-            child: const Center(
-              child: CircularProgressIndicator(),
-            ),
+            child: const Center(child: CircularProgressIndicator()),
           );
         }
 

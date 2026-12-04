@@ -56,8 +56,9 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate() || _plantId == null)
+    if (_saving || !_formKey.currentState!.validate() || _plantId == null) {
       return;
+    }
     final model = context.read<PlantDataModel>();
     final previous = widget.entryId == null
         ? null
@@ -78,10 +79,11 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
       }
       if (mounted) Navigator.pop(context);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Не вдалося зберегти процедуру: $error')),
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -103,12 +103,13 @@ class PlantDetailScreen extends StatelessWidget {
                   await context.read<PlantDataModel>().deletePlant(plantId);
                   if (context.mounted) Navigator.pop(context);
                 } catch (error) {
-                  if (context.mounted)
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Не вдалося видалити рослину: $error'),
                       ),
                     );
+                  }
                 }
               }
             },

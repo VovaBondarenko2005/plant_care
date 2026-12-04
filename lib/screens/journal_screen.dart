@@ -80,6 +80,14 @@ class JournalScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (model.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  model.errorMessage!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
             Expanded(
               child: model.isLoading
                   ? const Center(child: CircularProgressIndicator())

@@ -1,40 +1,42 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/plant.dart';
 import '../models/care_entry.dart';
+import '../repositories/plant_repository.dart';
+import '../repositories/care_entry_repository.dart';
 
-/// Навчальне сховище у пам'яті (Lab 5): без Firestore та без локальної БД.
+/// Shared state backed by real-time Firestore snapshots (Lab 6).
 class PlantDataModel extends ChangeNotifier {
-  StreamSubscription<User?>? _userSubscription;
-  String? _ownerUid;
-  int _sessionVersion = 0;
+  final PlantRepository _plantRepository;
+  final CareEntryRepository _entryRepository;
+  StreamSubscription<User?>? _authSubscription;
+  StreamSubscription<List<Plant>>? _plantsSubscription;
+  StreamSubscription<List<CareEntry>>? _entriesSubscription;
+  String? _uid;
+  int _generation = 0;
+  bool _plantsReceived = false;
+  bool _entriesReceived = false;
+  bool _disposed = false;
 
-  PlantDataModel() {
-    // Стан навчальних даних окремий для кожного сеансу користувача.
-    _userSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (_ownerUid == user?.uid) return;
-      _ownerUid = user?.uid;
-      _sessionVersion++;
-      _plants.clear();
-      _entries.clear();
-      searchQuery = '';
-      journalPlantId = 'all';
-      journalType = 'Усі';
-      if (user == null) {
-        isLoading = false;
-        notifyListeners();
-      } else {
-        loadDemo();
-      }
-    });
+  PlantDataModel({
+    PlantRepository? plantRepository,
+    CareEntryRepository? careEntryRepository,
+  }) : _plantRepository = plantRepository ?? PlantRepository(),
+       _entryRepository = careEntryRepository ?? CareEntryRepository() {
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen(
+      _onAuthChange,
+    );
   }
 
   final List<Plant> _plants = [];
   final List<CareEntry> _entries = [];
   bool isLoading = true;
+  bool isSaving = false;
+  String? errorMessage;
   String searchQuery = '';
   String plantSort = 'name';
   String journalType = 'Усі';
@@ -47,6 +49,62 @@ class PlantDataModel extends ChangeNotifier {
     'Обрізання',
     'Інше',
   ];
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void _onAuthChange(User? user) {
+    if (_uid == user?.uid) return;
+    _generation++;
+    final generation = _generation;
+    _plantsSubscription?.cancel();
+    _entriesSubscription?.cancel();
+    _uid = user?.uid;
+    _plants.clear();
+    _entries.clear();
+    _plantsReceived = false;
+    _entriesReceived = false;
+    searchQuery = '';
+    journalType = 'Усі';
+    journalPlantId = 'all';
+    errorMessage = null;
+    isSaving = false;
+    isLoading = user != null;
+    _notify();
+    if (user == null) return;
+
+    final uid = user.uid;
+    _plantsSubscription = _plantRepository.watchPlants(uid).listen((plants) {
+      if (_generation != generation) return;
+      _plants
+        ..clear()
+        ..addAll(plants);
+      _plantsReceived = true;
+      _updateLoading();
+    }, onError: (Object error) => _onStreamError(error, generation));
+
+    _entriesSubscription = _entryRepository.watchEntries(uid).listen((entries) {
+      if (_generation != generation) return;
+      _entries
+        ..clear()
+        ..addAll(entries);
+      _entriesReceived = true;
+      _updateLoading();
+    }, onError: (Object error) => _onStreamError(error, generation));
+  }
+
+  void _updateLoading() {
+    isLoading = !(_plantsReceived && _entriesReceived);
+    _notify();
+  }
+
+  void _onStreamError(Object error, int generation) {
+    if (_generation != generation) return;
+    errorMessage = 'Помилка завантаження Firestore: $error';
+    isLoading = false;
+    _notify();
+  }
 
   List<Plant> get plants => List.unmodifiable(_plants);
   List<CareEntry> get entries => List.unmodifiable(_entries);
@@ -86,10 +144,10 @@ class PlantDataModel extends ChangeNotifier {
 
   List<CareEntry> get filteredEntries {
     final result = _entries.where((entry) {
-      final correctType = journalType == 'Усі' || entry.type == journalType;
-      final correctPlant =
+      final matchesType = journalType == 'Усі' || entry.type == journalType;
+      final matchesPlant =
           journalPlantId == 'all' || entry.plantId == journalPlantId;
-      return correctType && correctPlant;
+      return matchesType && matchesPlant;
     }).toList();
     result.sort((a, b) => b.performedAt.compareTo(a.performedAt));
     return result;
@@ -97,140 +155,79 @@ class PlantDataModel extends ChangeNotifier {
 
   void setSearch(String value) {
     searchQuery = value;
-    notifyListeners();
+    _notify();
   }
 
   void setPlantSort(String value) {
     plantSort = value;
-    notifyListeners();
+    _notify();
   }
 
   void setJournalType(String value) {
     journalType = value;
-    notifyListeners();
+    _notify();
   }
 
   void setJournalPlant(String value) {
     journalPlantId = value;
-    notifyListeners();
+    _notify();
   }
 
-  Future<void> loadDemo() async {
-    final version = _sessionVersion;
-    isLoading = true;
-    notifyListeners();
-    await Future<void>.delayed(const Duration(milliseconds: 280));
-    if (version != _sessionVersion) return;
-    final now = DateTime.now();
-    _plants
-      ..clear()
-      ..addAll([
-        Plant(
-          id: 'p1',
-          name: 'Монстера',
-          species: 'Monstera deliciosa',
-          addedAt: now.subtract(const Duration(days: 20)),
-          watering: 'Раз на 7 днів',
-          light: 'Яскраве розсіяне',
-          notes: 'Не залишати воду в піддоні.',
-        ),
-        Plant(
-          id: 'p2',
-          name: 'Фікус',
-          species: 'Ficus elastica',
-          addedAt: now.subtract(const Duration(days: 12)),
-          watering: 'Раз на 6–8 днів',
-          light: 'Розсіяне',
-          notes: 'Оберігати від протягів.',
-        ),
-        Plant(
-          id: 'p3',
-          name: 'Кактус',
-          species: 'Cactaceae',
-          addedAt: now.subtract(const Duration(days: 8)),
-          watering: 'Раз на 14–21 день',
-          light: 'Сонячне',
-          humidity: 'Низька',
-        ),
-        Plant(
-          id: 'p4',
-          name: 'Сансевієрія',
-          species: 'Dracaena trifasciata',
-          addedAt: now.subtract(const Duration(days: 3)),
-          watering: 'Раз на 10–14 днів',
-          light: 'Розсіяне або півтінь',
-        ),
-      ]);
-    _entries
-      ..clear()
-      ..addAll([
-        CareEntry(
-          id: 'c1',
-          plantId: 'p1',
-          type: 'Полив',
-          performedAt: now.subtract(const Duration(days: 1)),
-          notes: 'Полито зранку',
-        ),
-        CareEntry(
-          id: 'c2',
-          plantId: 'p2',
-          type: 'Підживлення',
-          performedAt: now.subtract(const Duration(days: 4)),
-          notes: 'Половинна доза',
-        ),
-        CareEntry(
-          id: 'c3',
-          plantId: 'p3',
-          type: 'Пересадка',
-          performedAt: now.subtract(const Duration(days: 12)),
-        ),
-      ]);
-    isLoading = false;
-    notifyListeners();
+  String newId() =>
+      FirebaseFirestore.instance.collection('generated_ids').doc().id;
+
+  String get _currentUid {
+    final uid = _uid;
+    if (uid == null) throw StateError('Спочатку увійдіть в акаунт');
+    return uid;
   }
 
-  void addPlant(Plant plant) {
-    _plants.add(plant);
-    notifyListeners();
+  Future<void> _perform(Future<void> Function() action) async {
+    if (isSaving) throw StateError('Попередня операція ще виконується');
+    isSaving = true;
+    errorMessage = null;
+    _notify();
+    try {
+      await action();
+    } on FirebaseException catch (error) {
+      errorMessage = '${error.plugin}: ${error.message ?? error.code}';
+      rethrow;
+    } catch (error) {
+      errorMessage = error.toString();
+      rethrow;
+    } finally {
+      isSaving = false;
+      _notify();
+    }
   }
 
-  void updatePlant(Plant plant) {
-    final index = _plants.indexWhere((p) => p.id == plant.id);
-    if (index < 0) return;
-    _plants[index] = plant;
-    notifyListeners();
-  }
+  Future<void> addPlant(Plant plant) =>
+      _perform(() => _plantRepository.savePlant(_currentUid, plant));
 
-  void deletePlant(String id) {
-    _plants.removeWhere((p) => p.id == id);
-    // У цьому навчальному макеті пов'язані процедури видаляються разом із рослиною.
-    _entries.removeWhere((entry) => entry.plantId == id);
+  Future<void> updatePlant(Plant plant) =>
+      _perform(() => _plantRepository.savePlant(_currentUid, plant));
+
+  Future<void> deletePlant(String id) => _perform(() async {
+    await _plantRepository.deletePlant(_currentUid, id);
     if (journalPlantId == id) journalPlantId = 'all';
-    notifyListeners();
-  }
+  });
 
-  void addEntry(CareEntry entry) {
-    _entries.add(entry);
-    notifyListeners();
-  }
+  Future<void> addEntry(CareEntry entry) =>
+      _perform(() => _entryRepository.saveEntry(_currentUid, entry));
 
-  void updateEntry(CareEntry entry) {
-    final index = _entries.indexWhere((e) => e.id == entry.id);
-    if (index < 0) return;
-    _entries[index] = entry;
-    notifyListeners();
-  }
+  Future<void> updateEntry(CareEntry entry) =>
+      _perform(() => _entryRepository.saveEntry(_currentUid, entry));
 
-  void deleteEntry(String id) {
-    _entries.removeWhere((e) => e.id == id);
-    notifyListeners();
-  }
-
-  String newId() => DateTime.now().microsecondsSinceEpoch.toString();
+  Future<void> deleteEntry(String id) =>
+      _perform(() => _entryRepository.deleteEntry(_currentUid, id));
 
   @override
   void dispose() {
-    _userSubscription?.cancel();
+    _disposed = true;
+    _generation++;
+    _authSubscription?.cancel();
+    _plantsSubscription?.cancel();
+    _entriesSubscription?.cancel();
     super.dispose();
   }
 }

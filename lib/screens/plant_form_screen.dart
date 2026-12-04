@@ -1,14 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/models/plant.dart';
+import '../core/state/media_upload_model.dart';
 import '../core/state/plant_data_model.dart';
 import '../core/widgets/plant_image.dart';
 
 class PlantFormScreen extends StatefulWidget {
   final String? plantId;
   const PlantFormScreen({super.key, this.plantId});
-
   @override
   State<PlantFormScreen> createState() => _PlantFormScreenState();
 }
@@ -24,11 +27,12 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
   final _temperature = TextEditingController();
   final _humidity = TextEditingController();
   DateTime _addedAt = DateTime.now();
+  XFile? _pickedImage;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    // Отримуємо старі значення один раз, а не в build().
     final plant = widget.plantId == null
         ? null
         : context.read<PlantDataModel>().plantById(widget.plantId!);
@@ -73,6 +77,43 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
     super.dispose();
   }
 
+  Future<void> _choosePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Галерея'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Камера'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (image != null && mounted) setState(() => _pickedImage = image);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Помилка вибору фото: $error')));
+    }
+  }
+
   Future<void> _chooseDate() async {
     final selected = await showDatePicker(
       context: context,
@@ -83,30 +124,48 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
     if (selected != null && mounted) setState(() => _addedAt = selected);
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
     final model = context.read<PlantDataModel>();
     final previous = widget.plantId == null
         ? null
         : model.plantById(widget.plantId!);
-    final plant = Plant(
-      id: previous?.id ?? model.newId(),
-      name: _name.text.trim(),
-      species: _species.text.trim(),
-      photoUrl: _photo.text.trim(),
-      notes: _notes.text.trim(),
-      addedAt: _addedAt,
-      watering: _watering.text.trim(),
-      light: _light.text.trim(),
-      temperature: _temperature.text.trim(),
-      humidity: _humidity.text.trim(),
-    );
-    if (previous == null) {
-      model.addPlant(plant);
-    } else {
-      model.updatePlant(plant);
+    final id = previous?.id ?? model.newId();
+    setState(() => _saving = true);
+    try {
+      String photoUrl = _photo.text.trim();
+      if (_pickedImage != null) {
+        photoUrl = await context.read<MediaUploadModel>().uploadPlantPhoto(
+          _pickedImage!,
+          id,
+        );
+      }
+      final plant = Plant(
+        id: id,
+        name: _name.text.trim(),
+        species: _species.text.trim(),
+        photoUrl: photoUrl,
+        notes: _notes.text.trim(),
+        addedAt: _addedAt,
+        watering: _watering.text.trim(),
+        light: _light.text.trim(),
+        temperature: _temperature.text.trim(),
+        humidity: _humidity.text.trim(),
+      );
+      if (previous == null) {
+        await model.addPlant(plant);
+      } else {
+        await model.updatePlant(plant);
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не вдалося зберегти рослину: $error')),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    Navigator.pop(context);
   }
 
   @override
@@ -121,11 +180,33 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Center(child: PlantImage(url: _photo.text, size: 120)),
-            const SizedBox(height: 16),
+            Center(
+              child: _pickedImage == null
+                  ? PlantImage(url: _photo.text, size: 120)
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.file(
+                        File(_pickedImage!.path),
+                        width: 120,
+                        height: 120,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Вибрати фото (галерея/камера)'),
+              onPressed: _saving ? null : _choosePhoto,
+            ),
+            const SizedBox(height: 10),
             _field(_name, 'Назва рослини *', required: true),
             _field(_species, 'Вид (латинська назва) *', required: true),
-            _field(_photo, 'HTTPS-посилання на фотографію', photo: true),
+            _field(
+              _photo,
+              'HTTPS-посилання на фотографію (або виберіть фото)',
+              photo: true,
+            ),
             _field(_watering, 'Рекомендації щодо поливу *', required: true),
             _field(_light, 'Освітлення *', required: true),
             _field(_temperature, 'Температура *', required: true),
@@ -138,14 +219,27 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
                 '${_addedAt.day.toString().padLeft(2, '0')}.${_addedAt.month.toString().padLeft(2, '0')}.${_addedAt.year}',
               ),
               trailing: const Icon(Icons.calendar_month),
-              onTap: _chooseDate,
+              onTap: _saving ? null : _chooseDate,
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _save,
+              onPressed: _saving ? null : _save,
               icon: const Icon(Icons.save),
-              label: Text(editing ? 'Зберегти зміни' : 'Створити рослину'),
+              label: Text(
+                _saving
+                    ? 'Збереження...'
+                    : editing
+                    ? 'Зберегти зміни'
+                    : 'Створити рослину',
+              ),
             ),
+            if (_saving)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
           ],
         ),
       ),

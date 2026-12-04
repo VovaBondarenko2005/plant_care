@@ -77,7 +77,7 @@ class CareEntryDetailScreen extends StatelessWidget {
                 builder: (dialogContext) => AlertDialog(
                   title: const Text('Видалити процедуру?'),
                   content: const Text(
-                    'Цю дію в демонстраційних даних не можна скасувати.',
+                    'Запис буде видалено з Firestore. Цю дію не можна скасувати.',
                   ),
                   actions: [
                     TextButton(
@@ -92,8 +92,17 @@ class CareEntryDetailScreen extends StatelessWidget {
                 ),
               );
               if (confirmed == true && context.mounted) {
-                context.read<PlantDataModel>().deleteEntry(entryId);
-                Navigator.pop(context);
+                try {
+                  await context.read<PlantDataModel>().deleteEntry(entryId);
+                  if (context.mounted) Navigator.pop(context);
+                } catch (error) {
+                  if (context.mounted)
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Не вдалося видалити запис: $error'),
+                      ),
+                    );
+                }
               }
             },
           ),

@@ -19,6 +19,7 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
   String? _plantId;
   String _type = PlantDataModel.careTypes.first;
   DateTime _performedAt = DateTime.now();
+  bool _saving = false;
 
   @override
   void initState() {
@@ -54,8 +55,9 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
     if (selected != null && mounted) setState(() => _performedAt = selected);
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate() || _plantId == null) return;
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate() || _plantId == null)
+      return;
     final model = context.read<PlantDataModel>();
     final previous = widget.entryId == null
         ? null
@@ -67,12 +69,22 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
       performedAt: _performedAt,
       notes: _notes.text.trim(),
     );
-    if (previous == null) {
-      model.addEntry(entry);
-    } else {
-      model.updateEntry(entry);
+    setState(() => _saving = true);
+    try {
+      if (previous == null) {
+        await model.addEntry(entry);
+      } else {
+        await model.updateEntry(entry);
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не вдалося зберегти процедуру: $error')),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    Navigator.pop(context);
   }
 
   @override
@@ -134,10 +146,14 @@ class _CareEntryFormScreenState extends State<CareEntryFormScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: model.plants.isEmpty ? null : _save,
+              onPressed: (model.plants.isEmpty || _saving) ? null : _save,
               icon: const Icon(Icons.save),
               label: Text(
-                widget.entryId == null ? 'Додати запис' : 'Зберегти зміни',
+                _saving
+                    ? 'Збереження...'
+                    : widget.entryId == null
+                    ? 'Додати запис'
+                    : 'Зберегти зміни',
               ),
             ),
           ],

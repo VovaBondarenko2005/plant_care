@@ -99,8 +99,17 @@ class PlantDetailScreen extends StatelessWidget {
                 ),
               );
               if (confirmed == true && context.mounted) {
-                context.read<PlantDataModel>().deletePlant(plantId);
-                Navigator.pop(context);
+                try {
+                  await context.read<PlantDataModel>().deletePlant(plantId);
+                  if (context.mounted) Navigator.pop(context);
+                } catch (error) {
+                  if (context.mounted)
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Не вдалося видалити рослину: $error'),
+                      ),
+                    );
+                }
               }
             },
           ),

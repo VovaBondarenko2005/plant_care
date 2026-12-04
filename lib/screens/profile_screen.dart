@@ -9,6 +9,7 @@ import '../core/state/profile_model.dart';
 import '../core/state/settings_model.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
+import '../core/widgets/plant_image.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -44,26 +45,30 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
+
   Widget _avatar(User user) {
-    final photo = user.photoURL;
-    if (photo == null || !photo.startsWith('https://')) {
+    final photo = user.photoURL ?? '';
+
+    if (photo.isEmpty) {
       return const CircleAvatar(
         radius: 48,
         backgroundColor: AppTheme.lightGreen,
-        child: Icon(Icons.person, color: AppTheme.primary, size: 52),
+        child: Icon(
+          Icons.person,
+          color: AppTheme.primary,
+          size: 52,
+        ),
       );
     }
+
     return ClipOval(
-      child: Image.network(
-        photo,
-        width: 96,
-        height: 96,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) =>
-            const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
+      child: PlantImage(
+        url: photo,
+        size: 96,
       ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
